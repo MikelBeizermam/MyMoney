@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		D4E5F60718293A4B5C6D7E8F /* LogWalletTransactionIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3D4E5F60718293A4B5C6D7E /* LogWalletTransactionIntent.swift */; };
+		B2C3D4E5F60718293A4B5C6D /* WalletTransactionImporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4B5C /* WalletTransactionImporter.swift */; };
 		0E4FA96BD9EE7926F26307A5 /* Supabase in Frameworks */ = {isa = PBXBuildFile; productRef = 5314AEAB316E29973BD6775B /* Supabase */; };
 		2359E4B698653EA0F6879CA7 /* SavingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7661E570AB0DF39D6C811266 /* SavingsView.swift */; };
 		24208BB79401ECD777B35745 /* AppLock.swift in Sources */ = {isa = PBXBuildFile; fileRef = DDB43091D122BAFAC12DABD4 /* AppLock.swift */; };
@@ -35,6 +37,8 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		C3D4E5F60718293A4B5C6D7E /* LogWalletTransactionIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogWalletTransactionIntent.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718293A4B5C /* WalletTransactionImporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WalletTransactionImporter.swift; sourceTree = "<group>"; };
 		0006C7D9F076FF68DAE10A0F /* SyncService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncService.swift; sourceTree = "<group>"; };
 		1EC86BA7302EBB72C4AFCF03 /* MyMoney.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = MyMoney.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		1F51F372425F7F058DD2FA55 /* Config.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config.xcconfig; sourceTree = "<group>"; };
@@ -76,6 +80,14 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		E5F60718293A4B5C6D7E8F90 /* Intents */ = {
+			isa = PBXGroup;
+			children = (
+				C3D4E5F60718293A4B5C6D7E /* LogWalletTransactionIntent.swift */,
+			);
+			path = Intents;
+			sourceTree = "<group>";
+		};
 		0B76BAE62368A07BC76D0812 /* Savings */ = {
 			isa = PBXGroup;
 			children = (
@@ -119,6 +131,7 @@
 				DFAD892E28D9424EA90947A2 /* CategoryClassifier.swift */,
 				B9F88F93E7085119EF499287 /* NotificationParser.swift */,
 				0006C7D9F076FF68DAE10A0F /* SyncService.swift */,
+				A1B2C3D4E5F60718293A4B5C /* WalletTransactionImporter.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -157,6 +170,7 @@
 				A44D6608A1CC84C5C95B14B7 /* MyMoneyApp.swift */,
 				AAC44DB208EB0A5E09043CB6 /* RootView.swift */,
 				5C8ECF84D9513BF59CA31AB4 /* Extensions */,
+				E5F60718293A4B5C6D7E8F90 /* Intents */,
 				BCF767BB0DBB7B7FE3654C46 /* Models */,
 				4C2331EABC372E7FDDD20E30 /* Resources */,
 				515F304523C96B6BF322C8DF /* Services */,
@@ -303,6 +317,7 @@
 				E848D12B8F7D8075CFE8B7D3 /* DashboardView.swift in Sources */,
 				870D3FC96AAB8DB2478A30CF /* ForgotPasswordView.swift in Sources */,
 				555842AC9A190C39CA9B0CEE /* LoginView.swift in Sources */,
+				D4E5F60718293A4B5C6D7E8F /* LogWalletTransactionIntent.swift in Sources */,
 				793FB60273C3F06F9DDF4927 /* MyMoneyApp.swift in Sources */,
 				297B1B27EA1ABB7F800E089D /* NewPasswordView.swift in Sources */,
 				934A06370B7957E97587BA7E /* NotificationParser.swift in Sources */,
@@ -316,6 +331,7 @@
 				E6F0F824B73488713268D23A /* Transaction.swift in Sources */,
 				3C0BF84C000E6F0B33BFFD60 /* TransactionRowView.swift in Sources */,
 				3E38EB3C3A7833D61A4425B6 /* TransactionsView.swift in Sources */,
+				B2C3D4E5F60718293A4B5C6D /* WalletTransactionImporter.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

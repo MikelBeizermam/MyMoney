@@ -1,0 +1,41 @@
+name: iOS build
+
+# Compiles the iOS app for the simulator (no signing) so build errors show up on every PR.
+on:
+  pull_request:
+    paths: ["MyMoney/**", "MyMoney.xcodeproj/**", "project.yml", ".github/workflows/ios-build.yml"]
+  push:
+    branches: ["feature/**"]
+    paths: ["MyMoney/**", "MyMoney.xcodeproj/**", "project.yml", ".github/workflows/ios-build.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: ios-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Placeholder config
+        run: cp Config/Config.example.xcconfig Config/Config.xcconfig
+
+      - name: Xcode version
+        run: xcodebuild -version
+
+      - name: Build for simulator
+        run: |
+          set -o pipefail
+          xcodebuild -list -project MyMoney.xcodeproj
+          xcodebuild build \
+            -project MyMoney.xcodeproj \
+            -scheme MyMoney \
+            -destination 'generic/platform=iOS Simulator' \
+            -configuration Debug \
+            CODE_SIGNING_ALLOWED=NO \
+            ONLY_ACTIVE_ARCH=NO \
+            | tee build.log | grep -E "error:|warning: .*(Wallet|Intent|LocalStore)|BUILD (SUCCEEDED|FAILED)" || true
+          grep -q "BUILD SUCCEEDED" build.log
