@@ -55,6 +55,10 @@ struct RootView: View {
             if phase == .background { lock.lockIfNeeded() }
         }
         .onOpenURL(perform: handleDeepLink)
+        .onReceive(NotificationCenter.default.publisher(for: .walletTransactionLogged)) { _ in
+            // The Wallet automation saved a payment; upload it now if its own push failed.
+            sync.requestSync()
+        }
         .sheet(isPresented: $auth.isRecoveringPassword) {
             NewPasswordView(context: .recovery)
         }
@@ -83,17 +87,17 @@ struct RootView: View {
         }
     }
 
+    /// Legacy link (opens the app). The background App Intent `LogWalletTransactionIntent` replaces it.
     /// Receives: mymoney://add?amount=150&merchant=שופרסל&card=cal
     private func addTransaction(from url: URL) {
         let params = URLComponents(url: url, resolvingAgainstBaseURL: false)?
             .queryItems?
             .reduce(into: [String: String]()) { $0[$1.name] = $1.value } ?? [:]
 
-        guard let amountStr = params["amount"], let amount = Double(amountStr) else { return }
+        guard let amount = AmountParser.parse(params["amount"] ?? "") else { return }
 
         let merchant = params["merchant"]?.removingPercentEncoding ?? "עסקה"
-        let cardRaw = params["card"] ?? ""
-        let card: CardType = (cardRaw.contains("cal") || cardRaw.contains("כאל")) ? .cal : .isracard
+        let card = CardType.matching(walletName: params["card"] ?? "") ?? .isracard
         let category = CategoryClassifier.classify(merchant)
 
         let transaction = Transaction(amount: amount, merchant: merchant, category: category, card: card)

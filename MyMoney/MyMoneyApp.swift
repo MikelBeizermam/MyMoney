@@ -9,11 +9,8 @@ struct MyMoneyApp: App {
     @State private var sync: SyncService
 
     init() {
-        do {
-            container = try ModelContainer(for: Transaction.self, SavingsGoal.self)
-        } catch {
-            fatalError("Could not open the local database: \(error)")
-        }
+        // Shared with App Intents, which may run in the background without a scene.
+        container = LocalStore.container
         _sync = State(initialValue: SyncService(context: container.mainContext))
     }
 

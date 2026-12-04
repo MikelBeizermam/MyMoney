@@ -92,31 +92,40 @@ struct SettingsView: View {
 
                 Section {
                     VStack(alignment: .trailing, spacing: 12) {
-                        Text("כדי שעסקאות יתעדכנו אוטומטית:")
+                        Text("כל תשלום ב-Apple Pay יירשם אוטומטית, ברקע ובלי לפתוח את האפליקציה:")
                             .font(.subheadline.bold())
                             .foregroundStyle(.white)
+                            .multilineTextAlignment(.trailing)
 
                         VStack(alignment: .trailing, spacing: 6) {
-                            Text("1. פתח אפליקציית Shortcuts")
-                            Text("2. צור Automation חדש")
-                            Text("3. בחר Trigger: 'When I receive a notification from Wallet'")
-                            Text("4. הוסף פעולת Open URL:")
+                            Text("1. באפליקציית קיצורים עוברים ללשונית אוטומציה ולוחצים על +")
+                            Text("2. בוחרים בטריגר ארנק (Wallet, בגרסאות ישנות Transaction)")
+                            Text("3. מסמנים את הכרטיסים ובוחרים \"הפעל מיד\"")
+                            Text("4. בוחרים אוטומציה ריקה, ומוסיפים את הפעולה \"רישום עסקה מ-Wallet\" של MyMoney")
+                            Text("5. ממלאים כל שדה מתוך \"קלט קיצור הדרך\":")
                         }
                         .font(.caption)
                         .foregroundStyle(.textSecondary)
+                        .multilineTextAlignment(.trailing)
 
-                        Text("mymoney://add?amount=[AMOUNT]&merchant=[MERCHANT]&card=[CARD]")
-                            .font(.system(.caption, design: .monospaced))
-                            .foregroundStyle(.accentGreen)
-                            .padding(10)
-                            .background(Color.appBackground)
-                            .cornerRadius(8)
-                            .frame(maxWidth: .infinity, alignment: .trailing)
+                        VStack(alignment: .trailing, spacing: 4) {
+                            Text("סכום ← Amount")
+                            Text("בית עסק ← Merchant")
+                            Text("כרטיס ← Card")
+                        }
+                        .font(.system(.caption, design: .monospaced))
+                        .foregroundStyle(.accentGreen)
+                        .padding(10)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                        .background(Color.appBackground)
+                        .cornerRadius(8)
                     }
                     .frame(maxWidth: .infinity, alignment: .trailing)
                     .padding(.vertical, 4)
                 } header: {
-                    Text("חיבור iOS Shortcut")
+                    Text("קליטה אוטומטית מ-Apple Pay")
+                } footer: {
+                    Text("עובד רק על תשלומים דרך הארנק באייפון או בשעון. אם אין אינטרנט, העסקה נשמרת במכשיר ומסונכרנת אחר כך. כרטיס שהאפליקציה לא מכירה נרשם כישראכארט, ושמו המקורי נשמר בהערות.")
                 }
                 .listRowBackground(Color.cardBG)
 
