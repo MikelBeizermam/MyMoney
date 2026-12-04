@@ -145,28 +145,33 @@ export function parseAmount(input: string): number | null {
 /**
  * Maps the card name shown in Wallet to one of the user's cards (names they set in the web app).
  * Exact name wins; otherwise the longest card name where either name contains the other
- * (e.g. "פועלים" ↔ "פועלים ויזה").
+ * (e.g. "פועלים" ↔ "פועלים ויזה"). Case, spaces and separators are ignored.
  * Falls back to the original keyword rules for the default cards. Null if nothing matches.
  */
 function matchCard(walletName: string, userCards: string[]): string | null {
-  const n = walletName.toLowerCase().trim();
+  const n = normalizeName(walletName);
   if (!n) return null;
   // Exact name first, then the most specific (longest) name that matches, so "ישראכארט עסקי"
   // wins over "ישראכארט" when both exist.
-  const exact = userCards.find((c) => c.toLowerCase().trim() === n);
+  const exact = userCards.find((c) => normalizeName(c) === n);
   if (exact) return exact;
   const partial = userCards
     .filter((c) => {
-      const k = c.toLowerCase().trim();
+      const k = normalizeName(c);
       return k && (n.includes(k) || k.includes(n));
     })
-    .sort((a, b) => b.length - a.length);
+    .sort((a, b) => normalizeName(b).length - normalizeName(a).length);
   if (partial.length > 0) return partial[0];
   let legacy: string | null = null;
-  if (n.includes("כאל") || /\bcal\b/.test(n)) legacy = "כאל";
-  else if (["ישראכרט", "ישראכארט", "isracard", "אמריקן אקספרס", "american express", "amex"].some((k) => n.includes(k))) legacy = "ישראכארט";
+  if (n.includes("כאל") || /\bcal\b/.test(walletName.toLowerCase())) legacy = "כאל";
+  else if (["ישראכרט", "ישראכארט", "isracard", "אמריקןאקספרס", "americanexpress", "amex"].some((k) => n.includes(k))) legacy = "ישראכארט";
   if (legacy && (userCards.length === 0 || userCards.includes(legacy))) return legacy;
   return null;
+}
+
+/** Case, spaces and separators don't matter: "Fly Card" = "FlyCard" = "fly-card". */
+function normalizeName(name: string): string {
+  return name.toLowerCase().replace(/[\s\-_.·•]+/g, "");
 }
 
 function classify(merchant: string): string {
