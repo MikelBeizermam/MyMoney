@@ -1,0 +1,163 @@
+// Receives Apple Pay payments from the iOS Shortcuts "Wallet" automation and stores them
+// as transactions, so the web app (saved to the home screen) needs no native app.
+//
+//   POST /functions/v1/log-transaction?token=<personal token>
+//   Body (JSON or form): { "amount": "₪45.90", "merchant": "שופרסל", "card": "ישראכרט" }
+//
+// The token is created in the web app's settings (create_shortcut_token) and only its
+// SHA-256 hash is stored. The reply is a short Hebrew sentence the shortcut can show.
+// Deployed with verify_jwt = false: the personal token is the authentication.
+import { createClient } from "npm:@supabase/supabase-js@2";
+import { CLASSIFIER_RULES } from "./classifierRules.ts";
+
+const CATEGORY_LABELS: Record<string, string> = {
+  supermarket: "סופרמרקט",
+  restaurants: "מסעדות",
+  fuel: "דלק ותחבורה",
+  health: "בריאות",
+  shopping: "קניות",
+  entertainment: "בידור",
+  education: "חינוך",
+  housing: "דיור",
+  coffee: "קפה",
+  other: "בית עסק לא מוכר",
+};
+
+/** Same payment (amount + merchant) within this window is recorded once. */
+const DUPLICATE_WINDOW_MS = 3 * 60 * 1000;
+
+const admin = createClient(
+  Deno.env.get("SUPABASE_URL")!,
+  Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+  { auth: { persistSession: false } },
+);
+
+Deno.serve(async (req) => {
+  if (req.method !== "POST") return reply(405, "יש לשלוח את הבקשה בשיטת POST.");
+
+  const body = await readBody(req);
+  const url = new URL(req.url);
+  const token = (url.searchParams.get("token") ?? req.headers.get("x-shortcut-token") ?? text(body.token)).trim();
+  if (!token) return reply(401, "חסר הקוד האישי בקישור. צור קישור חדש בהגדרות של MyMoney.");
+
+  const { data: owner, error: ownerError } = await admin
+    .from("shortcut_tokens")
+    .select("user_id")
+    .eq("token_hash", await sha256(token))
+    .maybeSingle();
+  if (ownerError) return reply(500, "שגיאה בשרת. נסה שוב.");
+  if (!owner) return reply(401, "הקישור לא תקין או שנותק. צור קישור חדש בהגדרות של MyMoney.");
+  const userId: string = owner.user_id;
+
+  const amount = parseAmount(text(body.amount));
+  const merchant = text(body.merchant).trim() || "עסקה";
+  const walletCard = text(body.card).trim();
+  const card = matchCard(walletCard);
+
+  if (amount !== null) {
+    const since = new Date(Date.now() - DUPLICATE_WINDOW_MS).toISOString();
+    const { data: dup } = await admin
+      .from("transactions")
+      .select("id")
+      .eq("user_id", userId)
+      .eq("merchant", merchant)
+      .eq("amount", amount)
+      .is("deleted_at", null)
+      .gte("date", since)
+      .limit(1);
+    if (dup && dup.length > 0) return reply(200, `העסקה כבר נרשמה: ${describe(amount, merchant)}`);
+  }
+
+  // Never drop a payment: an empty amount is saved as 0 with a note asking for a fix.
+  const notes: string[] = [];
+  if (amount === null) notes.push("הסכום לא התקבל מ-Wallet. צריך לעדכן אותו ידנית.");
+  if (!card && walletCard) notes.push(`כרטיס ב-Wallet: ${walletCard}`);
+
+  const now = new Date().toISOString();
+  const { error: insertError } = await admin.from("transactions").insert({
+    id: crypto.randomUUID(),
+    user_id: userId,
+    amount: amount ?? 0,
+    merchant,
+    date: now,
+    category: classify(merchant),
+    card: card ?? "ישראכארט",
+    notes: notes.join("\n"),
+    updated_at: now,
+  });
+  if (insertError) return reply(500, "שמירת העסקה נכשלה. נסה שוב.");
+
+  await admin.from("shortcut_tokens").update({ last_used_at: now }).eq("user_id", userId);
+  return reply(200, `נרשם ב-MyMoney: ${describe(amount, merchant)}`);
+});
+
+// MARK: - Helpers
+
+function reply(status: number, message: string): Response {
+  return new Response(message, { status, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+}
+
+/** Shortcuts sends JSON or form data depending on how the action is set up. */
+async function readBody(req: Request): Promise<Record<string, unknown>> {
+  const raw = await req.text();
+  if (!raw.trim()) return {};
+  try {
+    const json = JSON.parse(raw);
+    if (json && typeof json === "object") return json as Record<string, unknown>;
+  } catch {
+    // not JSON – fall through to form data
+  }
+  return Object.fromEntries(new URLSearchParams(raw));
+}
+
+function text(value: unknown): string {
+  if (value === null || value === undefined) return "";
+  return String(value);
+}
+
+async function sha256(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** "45.9", "₪45.90", "45,90 ₪", "1,234.50", "1.234,50" → number. Same rules as the iOS app. */
+export function parseAmount(input: string): number | null {
+  let s = input.replace(/[^0-9.,]/g, "");
+  if (!/[0-9]/.test(s)) return null;
+  const dot = s.lastIndexOf(".");
+  const comma = s.lastIndexOf(",");
+  if (dot >= 0 && comma >= 0) {
+    s = dot > comma ? s.replace(/,/g, "") : s.replace(/\./g, "").replace(",", ".");
+  } else if (comma >= 0) {
+    const decimals = s.length - comma - 1;
+    const single = s.indexOf(",") === comma;
+    s = single && decimals >= 1 && decimals <= 2 ? s.replace(",", ".") : s.replace(/,/g, "");
+  } else if (dot >= 0 && s.indexOf(".") !== dot) {
+    s = s.replace(/\./g, "");
+  }
+  const value = Number(s);
+  if (!Number.isFinite(value) || value <= 0) return null;
+  return Math.round(value * 100) / 100;
+}
+
+/** Maps the card name shown in Wallet to a card the app knows; null if unknown. */
+function matchCard(name: string): string | null {
+  const n = name.toLowerCase();
+  if (n.includes("כאל") || /\bcal\b/.test(n)) return "כאל";
+  const isracard = ["ישראכרט", "ישראכארט", "isracard", "אמריקן אקספרס", "american express", "amex"];
+  if (isracard.some((k) => n.includes(k))) return "ישראכארט";
+  return null;
+}
+
+function classify(merchant: string): string {
+  const lower = merchant.toLowerCase();
+  for (const [category, keywords] of CLASSIFIER_RULES) {
+    if (keywords.some((k) => lower.includes(k.toLowerCase()))) return CATEGORY_LABELS[category];
+  }
+  return CATEGORY_LABELS.other;
+}
+
+function describe(amount: number | null, merchant: string): string {
+  const sum = amount === null ? "סכום חסר" : `₪${amount.toFixed(2)}`;
+  return `${sum} · ${merchant}`;
+}
