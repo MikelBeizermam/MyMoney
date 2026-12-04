@@ -3,6 +3,7 @@ import { useAuth } from '../auth/AuthProvider'
 import { Banner, Button, Field, Modal } from '../components/ui'
 import type { FinanceData } from '../lib/useFinanceData'
 import NewPasswordModal from './NewPasswordModal'
+import ShortcutSetup from '../components/ShortcutSetup'
 import { getThemePref, setThemePref, type ThemePref } from '../lib/theme'
 
 export default function Settings({ data }: { data: FinanceData }) {
@@ -62,17 +63,8 @@ export default function Settings({ data }: { data: FinanceData }) {
         <div className="list-row muted small">שינויים שתעשה כאן מופיעים מיד באפליקציית האייפון, ולהפך.</div>
       </section>
 
-      <p className="section-label">אפליקציית האייפון</p>
-      <section className="list">
-        <div className="list-row small">
-          <span style={{ flex: 1 }}>
-            כדי שעסקאות ייקלטו אוטומטית מ-Wallet, הגדר אוטומציה ב-Shortcuts שפותחת את הקישור:
-            <code className="ltr" style={{ display: 'block', marginTop: 8, color: 'var(--green)', fontSize: 12, wordBreak: 'break-all' }}>
-              mymoney://add?amount=[AMOUNT]&amp;merchant=[MERCHANT]&amp;card=[CARD]
-            </code>
-          </span>
-        </div>
-      </section>
+      <p className="section-label">קליטה אוטומטית מ-Apple Pay</p>
+      <ShortcutSetup />
 
       <section className="stack" style={{ marginTop: 8 }}>
         <Button variant="ghost" block loading={signingOut} onClick={signOut}>התנתקות</Button>
