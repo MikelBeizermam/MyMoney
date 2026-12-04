@@ -29,10 +29,11 @@ jobs:
       - name: Build for simulator
         run: |
           set -o pipefail
+          xcodebuild -list -project MyMoney.xcodeproj
           xcodebuild build \
             -project MyMoney.xcodeproj \
-            -target MyMoney \
-            -sdk iphonesimulator \
+            -scheme MyMoney \
+            -destination 'generic/platform=iOS Simulator' \
             -configuration Debug \
             CODE_SIGNING_ALLOWED=NO \
             ONLY_ACTIVE_ARCH=NO \
