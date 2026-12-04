@@ -47,8 +47,9 @@ enum WalletTransactionImporter {
         amountText: String,
         merchant rawMerchant: String,
         cardName: String,
-        context: ModelContext = LocalStore.container.mainContext
+        context: ModelContext? = nil
     ) async -> Outcome {
+        let context = context ?? LocalStore.container.mainContext
         let amount = AmountParser.parse(amountText)
         let merchant = rawMerchant.trimmed.nilIfEmpty ?? "עסקה"
         let card = CardType.matching(walletName: cardName)
