@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import TransactionRow from '../components/TransactionRow'
 import { PlusIcon, Button } from '../components/ui'
 import { money } from '../lib/format'
-import { CARDS, CATEGORIES, type Transaction } from '../lib/types'
+import { cardColor, CATEGORIES, type Transaction } from '../lib/types'
 import type { FinanceData } from '../lib/useFinanceData'
 
 export default function Transactions({ data, onEdit, onAdd }: { data: FinanceData; onEdit(tx: Transaction): void; onAdd(): void }) {
@@ -44,9 +44,9 @@ export default function Transactions({ data, onEdit, onAdd }: { data: FinanceDat
 
       <div className="chips" role="group" aria-label="סינון לפי כרטיס">
         <button className="chip" aria-pressed={card === null} onClick={() => setCard(null)}>כל הכרטיסים</button>
-        {CARDS.map((c) => (
-          <button key={c.value} className="chip" aria-pressed={card === c.value} onClick={() => setCard(card === c.value ? null : c.value)}>
-            <span className="dot" style={{ background: c.color, marginInlineEnd: 6 }} aria-hidden />{c.value}
+        {data.cards.map((c) => (
+          <button key={c.id} className="chip" aria-pressed={card === c.name} onClick={() => setCard(card === c.name ? null : c.name)}>
+            <span className="dot" style={{ background: c.color, marginInlineEnd: 6 }} aria-hidden />{c.name}
           </button>
         ))}
       </div>
@@ -74,7 +74,7 @@ export default function Transactions({ data, onEdit, onAdd }: { data: FinanceDat
                 <span>{g.day}</span><span className="num">{money(g.total)}</span>
               </div>
               <div className="tx-list">
-                {g.items.map((t) => <TransactionRow key={t.id} tx={t} showDate={false} onClick={() => onEdit(t)} />)}
+                {g.items.map((t) => <TransactionRow key={t.id} tx={t} color={cardColor(data.cards, t.card)} showDate={false} onClick={() => onEdit(t)} />)}
               </div>
             </div>
           ))

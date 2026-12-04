@@ -18,19 +18,37 @@ export const CATEGORIES: { key: CategoryKey; label: string; emoji: string }[] = 
   { key: 'other',         label: 'בית עסק לא מוכר',   emoji: '💳' },
 ]
 
-export const CARDS = [
-  { value: 'ישראכארט', short: 'ישראכארט', color: '#FF6B6B' },
-  { value: 'כאל',      short: 'כאל',      color: '#60A5FA' },
-] as const
+/** Row of public.cards – each user's own, editable list of cards. */
+export interface Card {
+  id: string
+  user_id: string
+  name: string
+  color: string
+  position: number
+  created_at: string
+}
 
-export type CardValue = (typeof CARDS)[number]['value']
+/** Created for a new user who has no cards yet. Names match the iOS app's card values. */
+export const DEFAULT_CARDS = [
+  { name: 'ישראכארט', color: '#FF6B6B' },
+  { name: 'כאל', color: '#60A5FA' },
+]
+
+/** Colors handed out to new cards, in order (first one not already used). */
+export const CARD_PALETTE = ['#FF6B6B', '#60A5FA', '#F59E0B', '#A78BFA', '#34D399', '#F472B6', '#22D3EE', '#FB923C', '#84CC16', '#E879F9']
+
+export const UNKNOWN_CARD_COLOR = '#9CA3AF'
 
 export function categoryByLabel(label: string) {
   return CATEGORIES.find((c) => c.label === label) ?? CATEGORIES[CATEGORIES.length - 1]
 }
 
-export function cardColor(card: string) {
-  return CARDS.find((c) => c.value === card)?.color ?? '#9CA3AF'
+export function cardColor(cards: Card[], name: string) {
+  return cards.find((c) => c.name === name)?.color ?? UNKNOWN_CARD_COLOR
+}
+
+export function nextCardColor(cards: Card[]) {
+  return CARD_PALETTE.find((color) => !cards.some((c) => c.color === color)) ?? CARD_PALETTE[cards.length % CARD_PALETTE.length]
 }
 
 /** Row of public.transactions */

@@ -52,7 +52,9 @@ Deno.serve(async (req) => {
   const amount = parseAmount(text(body.amount));
   const merchant = text(body.merchant).trim() || "עסקה";
   const walletCard = text(body.card).trim();
-  const card = matchCard(walletCard);
+  const { data: cardRows } = await admin.from("cards").select("name").eq("user_id", userId).order("position");
+  const userCards: string[] = (cardRows ?? []).map((r: { name: string }) => r.name);
+  const card = matchCard(walletCard, userCards);
 
   if (amount !== null) {
     const since = new Date(Date.now() - DUPLICATE_WINDOW_MS).toISOString();
@@ -81,7 +83,7 @@ Deno.serve(async (req) => {
     merchant,
     date: now,
     category: classify(merchant),
-    card: card ?? "ישראכארט",
+    card: card ?? userCards[0] ?? "ישראכארט",
     notes: notes.join("\n"),
     updated_at: now,
   });
@@ -140,12 +142,22 @@ export function parseAmount(input: string): number | null {
   return Math.round(value * 100) / 100;
 }
 
-/** Maps the card name shown in Wallet to a card the app knows; null if unknown. */
-function matchCard(name: string): string | null {
-  const n = name.toLowerCase();
-  if (n.includes("כאל") || /\bcal\b/.test(n)) return "כאל";
-  const isracard = ["ישראכרט", "ישראכארט", "isracard", "אמריקן אקספרס", "american express", "amex"];
-  if (isracard.some((k) => n.includes(k))) return "ישראכארט";
+/**
+ * Maps the card name shown in Wallet to one of the user's cards (names they set in the web app).
+ * A user card matches when either name contains the other, e.g. "פועלים" ↔ "פועלים ויזה".
+ * Falls back to the original keyword rules for the default cards. Null if nothing matches.
+ */
+function matchCard(walletName: string, userCards: string[]): string | null {
+  const n = walletName.toLowerCase().trim();
+  if (!n) return null;
+  for (const card of userCards) {
+    const k = card.toLowerCase().trim();
+    if (k && (n.includes(k) || k.includes(n))) return card;
+  }
+  let legacy: string | null = null;
+  if (n.includes("כאל") || /\bcal\b/.test(n)) legacy = "כאל";
+  else if (["ישראכרט", "ישראכארט", "isracard", "אמריקן אקספרס", "american express", "amex"].some((k) => n.includes(k))) legacy = "ישראכארט";
+  if (legacy && (userCards.length === 0 || userCards.includes(legacy))) return legacy;
   return null;
 }
 

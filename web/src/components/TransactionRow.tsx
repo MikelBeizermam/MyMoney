@@ -1,7 +1,7 @@
 import { dayMonth, moneyPrecise } from '../lib/format'
-import { cardColor, categoryByLabel, type Transaction } from '../lib/types'
+import { categoryByLabel, type Transaction } from '../lib/types'
 
-export default function TransactionRow({ tx, onClick, showDate = true }: { tx: Transaction; onClick?(): void; showDate?: boolean }) {
+export default function TransactionRow({ tx, color, onClick, showDate = true }: { tx: Transaction; color: string; onClick?(): void; showDate?: boolean }) {
   const cat = categoryByLabel(tx.category)
   const content = (
     <>
@@ -9,7 +9,7 @@ export default function TransactionRow({ tx, onClick, showDate = true }: { tx: T
       <span className="tx-main">
         <span className="tx-merchant" style={{ display: 'block' }}>{tx.merchant}</span>
         <span className="tx-sub">
-          <span className="dot" style={{ background: cardColor(tx.card) }} aria-hidden />
+          <span className="dot" style={{ background: color }} aria-hidden />
           {tx.card}
           {showDate && <> · {dayMonth(tx.date)}</>}
         </span>

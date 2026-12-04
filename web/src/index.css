@@ -1,4 +1,4 @@
-/* MyMoney web – light theme by default, dark theme (same as the iOS app) when the device asks for it */
+/* MyMoney web – light theme only */
 :root {
   --bg: #faf5e9;
   --card: #fffdf7;
@@ -30,61 +30,18 @@
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
 }
-:root[data-theme='dark'] {
-    --bg: #0d0e14;
-    --card: #1a1b23;
-    --card-2: #22232d;
-    --line: rgba(255, 255, 255, 0.07);
-    --text: #ffffff;
-    --text-2: #a1a1aa;
-    --text-3: #71717a;
-    --green: #4ade80;
-    --green-ink: #052e16;
-    --green-soft: rgba(74, 222, 128, 0.12);
-    --red: #ff6b6b;
-    --blue: #60a5fa;
-    --hover: rgba(255, 255, 255, 0.03);
-    --track: rgba(255, 255, 255, 0.06);
-    --bar-glass: rgba(13, 14, 20, 0.88);
-    --sidebar: #0b0c11;
-    --tooltip: #2a2b36;
-    --seg-on: #33343f;
-    --overlay: rgba(0, 0, 0, 0.6);
-    --shadow: none;
-    --hero: var(--card);
-    color-scheme: dark;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) {
-    --bg: #0d0e14;
-    --card: #1a1b23;
-    --card-2: #22232d;
-    --line: rgba(255, 255, 255, 0.07);
-    --text: #ffffff;
-    --text-2: #a1a1aa;
-    --text-3: #71717a;
-    --green: #4ade80;
-    --green-ink: #052e16;
-    --green-soft: rgba(74, 222, 128, 0.12);
-    --red: #ff6b6b;
-    --blue: #60a5fa;
-    --hover: rgba(255, 255, 255, 0.03);
-    --track: rgba(255, 255, 255, 0.06);
-    --bar-glass: rgba(13, 14, 20, 0.88);
-    --sidebar: #0b0c11;
-    --tooltip: #2a2b36;
-    --seg-on: #33343f;
-    --overlay: rgba(0, 0, 0, 0.6);
-    --shadow: none;
-    --hero: var(--card);
-    color-scheme: dark;
-  }
-}
-
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body, #root { min-height: 100%; }
-body { background: var(--bg); color: var(--text); font-size: 15px; line-height: 1.45; overflow-x: hidden; }
+/* Fixed scale and no sideways drift: no double-tap zoom, no text auto-resize, no horizontal overflow or bounce. */
+html {
+  -webkit-text-size-adjust: 100%; text-size-adjust: 100%;
+  touch-action: manipulation; overflow-x: hidden; overscroll-behavior: none;
+}
+body { background: var(--bg); color: var(--text); font-size: 15px; line-height: 1.45; overflow-x: hidden; overscroll-behavior: none; width: 100%; }
+img, svg { max-width: 100%; }
 button, input, select, textarea { font: inherit; color: inherit; }
+/* iOS zooms into any field whose text is smaller than 16px when it gets focus. */
+input, select, textarea { font-size: 16px; }
 button { cursor: pointer; border: none; background: none; }
 a { color: var(--green); }
 .ltr { direction: ltr; unicode-bidi: plaintext; }
@@ -201,6 +158,10 @@ button.tx:hover { background: var(--hover); }
   padding: 0 14px; outline: none; width: 100%; transition: border-color 0.15s;
 }
 .modal .input { background: var(--card-2); }
+/* iOS renders date fields with their own intrinsic width and centred text: make them behave like the other fields. */
+.input[type='date'] { -webkit-appearance: none; appearance: none; display: block; min-width: 0; max-width: 100%; text-align: start; line-height: 48px; }
+.input[type='date']::-webkit-date-and-time-value { text-align: start; }
+.chips.wrap { flex-wrap: wrap; overflow-x: visible; }
 .input:focus { border-color: var(--green); }
 .input-wrap { position: relative; }
 .input-wrap .input { padding-inline-start: 46px; }
@@ -272,6 +233,12 @@ input[type='range'] { width: 100%; accent-color: var(--green); }
 button.list-row:hover { background: var(--hover); }
 .section-label { font-size: 13px; color: var(--text-3); font-weight: 600; margin: 8px 4px -4px; }
 .avatar { width: 48px; height: 48px; border-radius: 50%; background: var(--green); color: var(--green-ink); display: grid; place-items: center; font-weight: 800; font-size: 20px; flex-shrink: 0; }
+.dot-lg { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; display: inline-block; }
+.ellipsis { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.add-icon { width: 24px; height: 24px; border-radius: 50%; background: var(--green-soft); color: var(--green); display: grid; place-items: center; font-weight: 700; flex-shrink: 0; }
+.input-inline { flex: 1; min-width: 0; height: 44px; background: var(--card-2); }
+.countdown { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 0; }
+.countdown-num { font-size: 44px; font-weight: 800; color: var(--red); line-height: 1; }
 .live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-3); }
 .live-dot.on { background: var(--green); box-shadow: 0 0 0 3px var(--green-soft); }
 

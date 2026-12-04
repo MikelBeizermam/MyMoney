@@ -113,6 +113,7 @@ function SignedInApp({ userId }: { userId: string }) {
 
       {editing && (
         <TransactionForm
+          cards={data.cards}
           existing={editing === 'new' ? undefined : editing}
           onSave={data.saveTransaction}
           onDelete={data.deleteTransaction}
