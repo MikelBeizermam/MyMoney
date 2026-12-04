@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import TransactionRow from '../components/TransactionRow'
 import { money, monthYear, startOfMonth } from '../lib/format'
-import { CARDS, categoryByLabel, type Transaction } from '../lib/types'
+import { cardColor, categoryByLabel, UNKNOWN_CARD_COLOR, type Transaction } from '../lib/types'
 import type { FinanceData } from '../lib/useFinanceData'
 
 interface Props {
@@ -12,14 +12,17 @@ interface Props {
 }
 
 export default function Dashboard({ data, name, onEdit, onSeeAll }: Props) {
-  const { transactions, goal } = data
+  const { transactions, goal, cards } = data
   const month = useMemo(() => {
     const start = startOfMonth().toISOString()
     return transactions.filter((t) => t.date >= start)
   }, [transactions])
 
   const total = month.reduce((s, t) => s + t.amount, 0)
-  const byCard = CARDS.map((c) => ({ ...c, total: month.filter((t) => t.card === c.value).reduce((s, t) => s + t.amount, 0) }))
+  const byCard = cards.map((c) => ({ key: c.id, name: c.name, color: c.color, total: month.filter((t) => t.card === c.name).reduce((s, t) => s + t.amount, 0) }))
+  // Transactions whose card is no longer in the list still count, under "other".
+  const otherTotal = month.filter((t) => !cards.some((c) => c.name === t.card)).reduce((s, t) => s + t.amount, 0)
+  if (otherTotal > 0) byCard.push({ key: 'other', name: 'כרטיס אחר', color: UNKNOWN_CARD_COLOR, total: otherTotal })
   const byCategory = useMemo(() => {
     const map = new Map<string, number>()
     for (const t of month) map.set(t.category, (map.get(t.category) ?? 0) + t.amount)
@@ -45,8 +48,8 @@ export default function Dashboard({ data, name, onEdit, onSeeAll }: Props) {
 
       <div className="grid-2">
         {byCard.map((c) => (
-          <div className="tile" key={c.value}>
-            <p className="tile-label"><span className="dot" style={{ background: c.color }} aria-hidden />{c.value}</p>
+          <div className="tile" key={c.key}>
+            <p className="tile-label"><span className="dot" style={{ background: c.color }} aria-hidden /><span className="ellipsis">{c.name}</span></p>
             <p className="tile-value num">{money(c.total)}</p>
           </div>
         ))}
@@ -80,7 +83,7 @@ export default function Dashboard({ data, name, onEdit, onSeeAll }: Props) {
           </div>
         ) : (
           <div className="tx-list">
-            {transactions.slice(0, 5).map((t) => <TransactionRow key={t.id} tx={t} onClick={() => onEdit(t)} />)}
+            {transactions.slice(0, 5).map((t) => <TransactionRow key={t.id} tx={t} color={cardColor(cards, t.card)} onClick={() => onEdit(t)} />)}
           </div>
         )}
       </section>

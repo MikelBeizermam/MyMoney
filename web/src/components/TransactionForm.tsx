@@ -1,22 +1,26 @@
 import { useState, type FormEvent } from 'react'
 import { classifyToLabel } from '../lib/classifier'
 import { fromDateInput, toDateInput } from '../lib/format'
-import { CARDS, CATEGORIES, type Transaction } from '../lib/types'
+import { CATEGORIES, DEFAULT_CARDS, type Card, type Transaction } from '../lib/types'
 import type { TransactionInput } from '../lib/useFinanceData'
 import { Banner, Button, Field, Modal } from './ui'
 
 interface Props {
+  cards: Card[]
   existing?: Transaction
   onSave(input: TransactionInput, id?: string): Promise<void>
   onDelete?(id: string): Promise<void>
   onClose(): void
 }
 
-export default function TransactionForm({ existing, onSave, onDelete, onClose }: Props) {
+export default function TransactionForm({ cards, existing, onSave, onDelete, onClose }: Props) {
   const [amount, setAmount] = useState(existing ? String(existing.amount) : '')
   const [merchant, setMerchant] = useState(existing?.merchant ?? '')
   const [date, setDate] = useState(toDateInput(existing?.date ?? new Date().toISOString()))
-  const [card, setCard] = useState<string>(existing?.card ?? CARDS[0].value)
+  // The user's cards, plus the transaction's own card if it was renamed or deleted since.
+  const cardOptions = cards.length > 0 ? cards.map((c) => ({ name: c.name, color: c.color })) : [...DEFAULT_CARDS]
+  if (existing && !cardOptions.some((c) => c.name === existing.card)) cardOptions.push({ name: existing.card, color: 'var(--text-3)' })
+  const [card, setCard] = useState<string>(existing?.card ?? cardOptions[0].name)
   const [category, setCategory] = useState(existing?.category ?? CATEGORIES[CATEGORIES.length - 1].label)
   // Auto-suggest the category from the merchant name until the user picks one by hand.
   const [categoryTouched, setCategoryTouched] = useState(Boolean(existing))
@@ -67,22 +71,20 @@ export default function TransactionForm({ existing, onSave, onDelete, onClose }:
       <form className="stack" onSubmit={submit}>
         <Field label="סכום (₪)" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0" autoFocus={!existing} ltr />
         <Field label="בית עסק" value={merchant} onChange={(e) => onMerchant(e.target.value)} placeholder="למשל: שופרסל" />
-        <div className="grid-2">
-          <Field label="תאריך" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-          <div className="field">
-            <span className="field-label">כרטיס</span>
-            <div className="segmented" role="group" aria-label="כרטיס" style={{ height: 50, alignItems: 'center' }}>
-              {CARDS.map((c) => (
-                <button key={c.value} type="button" aria-pressed={card === c.value} onClick={() => setCard(c.value)} style={{ height: 42 }}>
-                  {c.short}
-                </button>
-              ))}
-            </div>
+        <Field label="תאריך" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+        <div className="field">
+          <span className="field-label">כרטיס</span>
+          <div className="chips wrap" role="group" aria-label="כרטיס">
+            {cardOptions.map((c) => (
+              <button key={c.name} type="button" className="chip" aria-pressed={card === c.name} onClick={() => setCard(c.name)}>
+                <span className="dot" style={{ background: c.color, marginInlineEnd: 6 }} aria-hidden />{c.name}
+              </button>
+            ))}
           </div>
         </div>
         <div className="field">
           <span className="field-label">קטגוריה{!categoryTouched && merchant ? ' · זוהתה אוטומטית' : ''}</span>
-          <div className="chips" style={{ flexWrap: 'wrap' }}>
+          <div className="chips wrap">
             {CATEGORIES.map((c) => (
               <button
                 key={c.key} type="button" className="chip" aria-pressed={category === c.label}

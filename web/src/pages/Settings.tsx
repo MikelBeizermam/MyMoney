@@ -1,22 +1,16 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useAuth } from '../auth/AuthProvider'
-import { Banner, Button, Field, Modal } from '../components/ui'
+import { Banner, Button, Modal } from '../components/ui'
 import type { FinanceData } from '../lib/useFinanceData'
 import NewPasswordModal from './NewPasswordModal'
 import ShortcutSetup from '../components/ShortcutSetup'
-import { getThemePref, setThemePref, type ThemePref } from '../lib/theme'
+import CardsManager from '../components/CardsManager'
 
 export default function Settings({ data }: { data: FinanceData }) {
   const auth = useAuth()
   const [changePassword, setChangePassword] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
-  const [theme, setTheme] = useState<ThemePref>(getThemePref)
-
-  function chooseTheme(pref: ThemePref) {
-    setTheme(pref)
-    setThemePref(pref)
-  }
 
   async function signOut() {
     if (!window.confirm('להתנתק מהחשבון? הנתונים שמורים בענן ויחזרו כשתתחבר שוב.')) return
@@ -40,18 +34,8 @@ export default function Settings({ data }: { data: FinanceData }) {
         <button className="list-row" onClick={() => setChangePassword(true)}>🔑 <span style={{ flex: 1 }}>שינוי סיסמה</span><span className="muted">‹</span></button>
       </section>
 
-      <p className="section-label">תצוגה</p>
-      <section className="list">
-        <div className="list-row" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 10 }}>
-          <span>ערכת צבעים</span>
-          <div className="segmented" role="group" aria-label="ערכת צבעים">
-            {([['light', '☀️ בהיר'], ['dark', '🌙 כהה'], ['system', 'לפי המכשיר']] as [ThemePref, string][]).map(([value, label]) => (
-              <button key={value} aria-pressed={theme === value} onClick={() => chooseTheme(value)}>{label}</button>
-            ))}
-          </div>
-          <span className="muted small">״לפי המכשיר״ עובר אוטומטית בין בהיר לכהה לפי הגדרות הטלפון או המחשב.</span>
-        </div>
-      </section>
+      <p className="section-label">הכרטיסים שלי</p>
+      <CardsManager data={data} />
 
       <p className="section-label">סנכרון</p>
       <section className="list">
@@ -81,12 +65,20 @@ export default function Settings({ data }: { data: FinanceData }) {
   )
 }
 
+const COUNTDOWN_SECONDS = 5
+
 function DeleteAccountModal({ onClose }: { onClose(): void }) {
   const auth = useAuth()
-  const [typed, setTyped] = useState('')
+  const [secondsLeft, setSecondsLeft] = useState(COUNTDOWN_SECONDS)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const WORD = 'מחק'
+
+  // The delete button unlocks only after a visible 5…1 countdown, so it can't be hit by accident.
+  useEffect(() => {
+    if (secondsLeft <= 0) return
+    const timer = window.setTimeout(() => setSecondsLeft((s) => s - 1), 1000)
+    return () => window.clearTimeout(timer)
+  }, [secondsLeft])
 
   async function remove() {
     setBusy(true)
@@ -99,13 +91,23 @@ function DeleteAccountModal({ onClose }: { onClose(): void }) {
     }
   }
 
+  const locked = secondsLeft > 0
   return (
     <Modal title="מחיקת חשבון" onClose={onClose}>
       <div className="stack">
-        <Banner kind="error">החשבון וכל העסקאות ויעדי החיסכון יימחקו לצמיתות, מהאתר ומהאייפון. אי אפשר לבטל את הפעולה.</Banner>
-        <Field label={`כדי לאשר, הקלד "${WORD}"`} value={typed} onChange={(e) => setTyped(e.target.value)} />
+        <Banner kind="error">
+          החשבון וכל העסקאות, הכרטיסים ויעדי החיסכון יימחקו לצמיתות, מהאתר ומהאייפון. אי אפשר לבטל את הפעולה.
+        </Banner>
+        {locked && (
+          <div className="countdown" aria-live="polite">
+            <span className="countdown-num num">{secondsLeft}</span>
+            <span className="muted small">הכפתור יופעל בעוד {secondsLeft} שניות</span>
+          </div>
+        )}
         {error && <Banner kind="error">{error}</Banner>}
-        <Button variant="danger" block loading={busy} disabled={typed.trim() !== WORD} onClick={remove}>מחק את החשבון לצמיתות</Button>
+        <Button variant="danger" block loading={busy} disabled={locked} onClick={remove}>
+          {locked ? `מחק את החשבון לצמיתות (${secondsLeft})` : 'מחק את החשבון לצמיתות'}
+        </Button>
         <Button variant="ghost" block onClick={onClose}>ביטול</Button>
       </div>
     </Modal>

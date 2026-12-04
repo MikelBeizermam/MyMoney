@@ -2,9 +2,9 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App'
-import { applyTheme, getThemePref } from './lib/theme'
+import { lockZoom } from './lib/zoom'
 
-applyTheme(getThemePref())
+lockZoom()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
