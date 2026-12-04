@@ -144,16 +144,24 @@ export function parseAmount(input: string): number | null {
 
 /**
  * Maps the card name shown in Wallet to one of the user's cards (names they set in the web app).
- * A user card matches when either name contains the other, e.g. "פועלים" ↔ "פועלים ויזה".
+ * Exact name wins; otherwise the longest card name where either name contains the other
+ * (e.g. "פועלים" ↔ "פועלים ויזה").
  * Falls back to the original keyword rules for the default cards. Null if nothing matches.
  */
 function matchCard(walletName: string, userCards: string[]): string | null {
   const n = walletName.toLowerCase().trim();
   if (!n) return null;
-  for (const card of userCards) {
-    const k = card.toLowerCase().trim();
-    if (k && (n.includes(k) || k.includes(n))) return card;
-  }
+  // Exact name first, then the most specific (longest) name that matches, so "ישראכארט עסקי"
+  // wins over "ישראכארט" when both exist.
+  const exact = userCards.find((c) => c.toLowerCase().trim() === n);
+  if (exact) return exact;
+  const partial = userCards
+    .filter((c) => {
+      const k = c.toLowerCase().trim();
+      return k && (n.includes(k) || k.includes(n));
+    })
+    .sort((a, b) => b.length - a.length);
+  if (partial.length > 0) return partial[0];
   let legacy: string | null = null;
   if (n.includes("כאל") || /\bcal\b/.test(n)) legacy = "כאל";
   else if (["ישראכרט", "ישראכארט", "isracard", "אמריקן אקספרס", "american express", "amex"].some((k) => n.includes(k))) legacy = "ישראכארט";
