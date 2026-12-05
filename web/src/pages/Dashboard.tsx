@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import TransactionRow from '../components/TransactionRow'
-import { money, monthYear, startOfMonth } from '../lib/format'
+import { addMonths, money, monthName, monthYear, sameMonth, startOfMonth } from '../lib/format'
 import { cardColor, categoryByLabel, UNKNOWN_CARD_COLOR, type Transaction } from '../lib/types'
 import type { FinanceData } from '../lib/useFinanceData'
 
@@ -13,10 +13,20 @@ interface Props {
 
 export default function Dashboard({ data, name, onEdit, onSeeAll }: Props) {
   const { transactions, goal, cards } = data
+  const thisMonth = startOfMonth()
+  const [selected, setSelected] = useState(thisMonth)
+  const isCurrent = sameMonth(selected, thisMonth)
+
+  // Can go back to the month of the oldest transaction, and forward up to the current month.
+  const oldest = transactions.length > 0 ? startOfMonth(new Date(transactions[transactions.length - 1].date)) : thisMonth
+  const canGoBack = selected > oldest
+  const canGoForward = !isCurrent
+
   const month = useMemo(() => {
-    const start = startOfMonth().toISOString()
-    return transactions.filter((t) => t.date >= start)
-  }, [transactions])
+    const start = selected.toISOString()
+    const end = addMonths(selected, 1).toISOString()
+    return transactions.filter((t) => t.date >= start && t.date < end)
+  }, [transactions, selected])
 
   const total = month.reduce((s, t) => s + t.amount, 0)
   const byCard = cards.map((c) => ({ key: c.id, name: c.name, color: c.color, total: month.filter((t) => t.card === c.name).reduce((s, t) => s + t.amount, 0) }))
@@ -30,18 +40,30 @@ export default function Dashboard({ data, name, onEdit, onSeeAll }: Props) {
   }, [month])
   const max = byCategory[0]?.[1] ?? 0
   const safe = goal ? goal.monthly_income * (1 - goal.savings_target_percent) - total : null
+  const inMonth = isCurrent ? 'החודש' : `ב${monthName(selected)}`
 
   return (
     <div className="stack">
       <header className="page-head">
-        <div>
-          <h1 className="page-title">שלום{name ? ` ${name}` : ''} 👋</h1>
-          <p className="muted small">{monthYear()}</p>
-        </div>
+        <h1 className="page-title">שלום{name ? ` ${name}` : ''} 👋</h1>
       </header>
 
-      <section className="card hero" aria-label="סיכום החודש">
-        <p className="hero-label">סה"כ הוצאות החודש</p>
+      <nav className="month-nav" aria-label="מעבר בין חודשים">
+        <button className="icon-btn" onClick={() => setSelected(addMonths(selected, -1))} disabled={!canGoBack} aria-label="החודש הקודם">
+          <Chevron dir="right" />
+        </button>
+        <button className="month-nav-label" onClick={() => setSelected(thisMonth)} disabled={isCurrent} aria-live="polite">
+          {monthYear(selected)}
+          {/* Always rendered so the page doesn't jump when it appears. */}
+          <span className="month-nav-today" style={{ visibility: isCurrent ? 'hidden' : 'visible' }} aria-hidden={isCurrent}>חזרה לחודש הנוכחי</span>
+        </button>
+        <button className="icon-btn" onClick={() => setSelected(addMonths(selected, 1))} disabled={!canGoForward} aria-label="החודש הבא">
+          <Chevron dir="left" />
+        </button>
+      </nav>
+
+      <section className="card hero" aria-label={`סיכום ${monthYear(selected)}`}>
+        <p className="hero-label">סה"כ הוצאות {inMonth}</p>
         <p className="hero-amount num">{money(total)}</p>
         <p className="muted small">{month.length} עסקאות</p>
       </section>
@@ -57,7 +79,7 @@ export default function Dashboard({ data, name, onEdit, onSeeAll }: Props) {
 
       {safe !== null && (
         <div className="tile">
-          <p className="tile-label">בטוח להוציא עוד החודש</p>
+          <p className="tile-label">{isCurrent ? 'בטוח להוציא עוד החודש' : `נשאר מהתקציב ${inMonth}`}</p>
           <p className="tile-value num" style={{ color: safe >= 0 ? 'var(--green)' : 'var(--red)' }}>
             {safe >= 0 ? money(safe) : `חריגה של ${money(-safe)}`}
           </p>
@@ -73,17 +95,19 @@ export default function Dashboard({ data, name, onEdit, onSeeAll }: Props) {
 
       <section className="card" aria-labelledby="recent-title">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-          <h2 className="card-title" id="recent-title">עסקאות אחרונות</h2>
-          {transactions.length > 5 && <button className="link" onClick={onSeeAll}>הכל</button>}
+          <h2 className="card-title" id="recent-title">{isCurrent ? 'עסקאות אחרונות' : `עסקאות ${inMonth}`}</h2>
+          {month.length > 5 && <button className="link" onClick={onSeeAll}>הכל</button>}
         </div>
-        {transactions.length === 0 ? (
+        {month.length === 0 ? (
           <div className="empty">
             <div className="empty-icon">💳</div>
-            אין עסקאות עדיין. הוסף עסקה ראשונה, והיא תופיע גם באייפון.
+            {transactions.length === 0
+              ? 'אין עסקאות עדיין. הוסף עסקה ראשונה, והיא תופיע גם באייפון.'
+              : `אין עסקאות ${inMonth}.`}
           </div>
         ) : (
           <div className="tx-list">
-            {transactions.slice(0, 5).map((t) => <TransactionRow key={t.id} tx={t} color={cardColor(cards, t.card)} onClick={() => onEdit(t)} />)}
+            {month.slice(0, 5).map((t) => <TransactionRow key={t.id} tx={t} color={cardColor(cards, t.card)} onClick={() => onEdit(t)} />)}
           </div>
         )}
       </section>
@@ -118,5 +142,13 @@ function CategoryBars({ rows, max, total }: { rows: [string, number][]; max: num
         )
       })}
     </div>
+  )
+}
+
+function Chevron({ dir }: { dir: 'left' | 'right' }) {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d={dir === 'right' ? 'M9 6l6 6-6 6' : 'M15 6l-6 6 6 6'} />
+    </svg>
   )
 }

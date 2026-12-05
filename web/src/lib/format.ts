@@ -12,6 +12,14 @@ export const monthYear = (d = new Date()) =>
 
 export const startOfMonth = (d = new Date()) => new Date(d.getFullYear(), d.getMonth(), 1)
 
+/** First day of the month `n` months after `d` (negative goes back). */
+export const addMonths = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth() + n, 1)
+
+export const sameMonth = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth()
+
+/** "נובמבר" */
+export const monthName = (d: Date) => d.toLocaleDateString('he-IL', { month: 'long' })
+
 /** yyyy-mm-dd in local time, for <input type="date"> */
 export const toDateInput = (iso: string) => {
   const d = new Date(iso)
