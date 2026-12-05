@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { AuthProvider, useAuth } from './auth/AuthProvider'
 import TransactionForm from './components/TransactionForm'
 import { Banner, GearIcon, HomeIcon, ListIcon, PiggyIcon, PlusIcon, Spinner } from './components/ui'
+import { startOfMonth } from './lib/format'
 import { isConfigured } from './lib/supabase'
 import type { Transaction } from './lib/types'
 import { useFinanceData } from './lib/useFinanceData'
@@ -64,6 +65,11 @@ function SignedInApp({ userId }: { userId: string }) {
   const data = useFinanceData(userId)
   const [tab, setTab] = useHashTab()
   const [editing, setEditing] = useState<Transaction | 'new' | null>(null)
+  // Selected month, shared by the home and transactions pages ("הכל" keeps it).
+  const [month, setMonth] = useState(() => startOfMonth())
+  const oldestMonth = data.transactions.length > 0
+    ? startOfMonth(new Date(data.transactions[data.transactions.length - 1].date))
+    : startOfMonth()
   const firstName = auth.displayName.split(' ')[0]
 
   return (
@@ -90,8 +96,8 @@ function SignedInApp({ userId }: { userId: string }) {
           <div className="center-screen" style={{ minHeight: '60dvh' }}><Spinner /></div>
         ) : (
           <>
-            {tab === 'home' && <Dashboard data={data} name={firstName} onEdit={setEditing} onSeeAll={() => setTab('transactions')} />}
-            {tab === 'transactions' && <Transactions data={data} onEdit={setEditing} onAdd={() => setEditing('new')} />}
+            {tab === 'home' && <Dashboard data={data} name={firstName} month={month} oldestMonth={oldestMonth} onMonthChange={setMonth} onEdit={setEditing} onSeeAll={() => setTab('transactions')} />}
+            {tab === 'transactions' && <Transactions data={data} month={month} oldestMonth={oldestMonth} onMonthChange={setMonth} onEdit={setEditing} onAdd={() => setEditing('new')} />}
             {tab === 'savings' && <Savings data={data} />}
             {tab === 'settings' && <Settings data={data} />}
           </>

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import TransactionRow from '../components/TransactionRow'
+import MonthNav from '../components/MonthNav'
 import { addMonths, money, monthName, monthYear, sameMonth, startOfMonth } from '../lib/format'
 import { cardColor, categoryByLabel, UNKNOWN_CARD_COLOR, type Transaction } from '../lib/types'
 import type { FinanceData } from '../lib/useFinanceData'
@@ -7,20 +8,16 @@ import type { FinanceData } from '../lib/useFinanceData'
 interface Props {
   data: FinanceData
   name: string
+  month: Date
+  oldestMonth: Date
+  onMonthChange(month: Date): void
   onEdit(tx: Transaction): void
   onSeeAll(): void
 }
 
-export default function Dashboard({ data, name, onEdit, onSeeAll }: Props) {
+export default function Dashboard({ data, name, month: selected, oldestMonth, onMonthChange, onEdit, onSeeAll }: Props) {
   const { transactions, goal, cards } = data
-  const thisMonth = startOfMonth()
-  const [selected, setSelected] = useState(thisMonth)
-  const isCurrent = sameMonth(selected, thisMonth)
-
-  // Can go back to the month of the oldest transaction, and forward up to the current month.
-  const oldest = transactions.length > 0 ? startOfMonth(new Date(transactions[transactions.length - 1].date)) : thisMonth
-  const canGoBack = selected > oldest
-  const canGoForward = !isCurrent
+  const isCurrent = sameMonth(selected, startOfMonth())
 
   const month = useMemo(() => {
     const start = selected.toISOString()
@@ -48,19 +45,7 @@ export default function Dashboard({ data, name, onEdit, onSeeAll }: Props) {
         <h1 className="page-title">שלום{name ? ` ${name}` : ''} 👋</h1>
       </header>
 
-      <nav className="month-nav" aria-label="מעבר בין חודשים">
-        <button className="icon-btn" onClick={() => setSelected(addMonths(selected, -1))} disabled={!canGoBack} aria-label="החודש הקודם">
-          <Chevron dir="right" />
-        </button>
-        <button className="month-nav-label" onClick={() => setSelected(thisMonth)} disabled={isCurrent} aria-live="polite">
-          {monthYear(selected)}
-          {/* Always rendered so the page doesn't jump when it appears. */}
-          <span className="month-nav-today" style={{ visibility: isCurrent ? 'hidden' : 'visible' }} aria-hidden={isCurrent}>חזרה לחודש הנוכחי</span>
-        </button>
-        <button className="icon-btn" onClick={() => setSelected(addMonths(selected, 1))} disabled={!canGoForward} aria-label="החודש הבא">
-          <Chevron dir="left" />
-        </button>
-      </nav>
+      <MonthNav selected={selected} onChange={onMonthChange} oldest={oldestMonth} />
 
       <section className="card hero" aria-label={`סיכום ${monthYear(selected)}`}>
         <p className="hero-label">סה"כ הוצאות {inMonth}</p>
@@ -142,13 +127,5 @@ function CategoryBars({ rows, max, total }: { rows: [string, number][]; max: num
         )
       })}
     </div>
-  )
-}
-
-function Chevron({ dir }: { dir: 'left' | 'right' }) {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d={dir === 'right' ? 'M9 6l6 6-6 6' : 'M15 6l-6 6 6 6'} />
-    </svg>
   )
 }

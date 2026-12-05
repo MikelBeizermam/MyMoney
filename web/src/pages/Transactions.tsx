@@ -1,24 +1,41 @@
 import { useMemo, useState } from 'react'
+import MonthNav from '../components/MonthNav'
 import TransactionRow from '../components/TransactionRow'
 import { PlusIcon, Button } from '../components/ui'
-import { money } from '../lib/format'
+import { addMonths, money, monthName, sameMonth, startOfMonth } from '../lib/format'
 import { cardColor, CATEGORIES, type Transaction } from '../lib/types'
 import type { FinanceData } from '../lib/useFinanceData'
 
-export default function Transactions({ data, onEdit, onAdd }: { data: FinanceData; onEdit(tx: Transaction): void; onAdd(): void }) {
+interface Props {
+  data: FinanceData
+  month: Date
+  oldestMonth: Date
+  onMonthChange(month: Date): void
+  onEdit(tx: Transaction): void
+  onAdd(): void
+}
+
+export default function Transactions({ data, month, oldestMonth, onMonthChange, onEdit, onAdd }: Props) {
   const [card, setCard] = useState<string | null>(null)
   const [category, setCategory] = useState<string | null>(null)
   const [query, setQuery] = useState('')
 
+  const inMonth = useMemo(() => {
+    const start = month.toISOString()
+    const end = addMonths(month, 1).toISOString()
+    return data.transactions.filter((t) => t.date >= start && t.date < end)
+  }, [data.transactions, month])
+  const monthLabel = sameMonth(month, startOfMonth()) ? 'החודש' : `ב${monthName(month)}`
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
-    return data.transactions.filter(
+    return inMonth.filter(
       (t) =>
         (!card || t.card === card) &&
         (!category || t.category === category) &&
         (!q || t.merchant.toLowerCase().includes(q) || t.notes.toLowerCase().includes(q)),
     )
-  }, [data.transactions, card, category, query])
+  }, [inMonth, card, category, query])
 
   // Group by calendar day for scannability
   const groups = useMemo(() => {
@@ -31,7 +48,7 @@ export default function Transactions({ data, onEdit, onAdd }: { data: FinanceDat
     return out
   }, [filtered])
 
-  const usedCategories = CATEGORIES.filter((c) => data.transactions.some((t) => t.category === c.label))
+  const usedCategories = CATEGORIES.filter((c) => inMonth.some((t) => t.category === c.label))
 
   return (
     <div className="stack">
@@ -39,6 +56,8 @@ export default function Transactions({ data, onEdit, onAdd }: { data: FinanceDat
         <h1 className="page-title">עסקאות</h1>
         <Button small onClick={onAdd} className="desktop-only"><PlusIcon /> עסקה חדשה</Button>
       </header>
+
+      <MonthNav selected={month} onChange={onMonthChange} oldest={oldestMonth} />
 
       <input className="search" type="search" placeholder="חיפוש לפי בית עסק או הערה" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="חיפוש" />
 
@@ -65,7 +84,7 @@ export default function Transactions({ data, onEdit, onAdd }: { data: FinanceDat
         {filtered.length === 0 ? (
           <div className="empty">
             <div className="empty-icon">🔍</div>
-            {data.transactions.length === 0 ? 'אין עסקאות עדיין.' : 'לא נמצאו עסקאות שמתאימות לסינון.'}
+            {data.transactions.length === 0 ? 'אין עסקאות עדיין.' : inMonth.length === 0 ? `אין עסקאות ${monthLabel}.` : 'לא נמצאו עסקאות שמתאימות לסינון.'}
           </div>
         ) : (
           groups.map((g) => (
@@ -82,7 +101,7 @@ export default function Transactions({ data, onEdit, onAdd }: { data: FinanceDat
       </section>
       {filtered.length > 0 && (
         <p className="muted small" style={{ textAlign: 'center' }}>
-          {filtered.length} עסקאות · סה"כ {money(filtered.reduce((s, t) => s + t.amount, 0))}
+          {filtered.length} עסקאות {monthLabel} · סה"כ {money(filtered.reduce((s, t) => s + t.amount, 0))}
         </p>
       )}
     </div>
