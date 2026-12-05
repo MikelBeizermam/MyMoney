@@ -237,6 +237,12 @@ button.list-row:hover { background: var(--hover); }
 .ellipsis { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .add-icon { width: 24px; height: 24px; border-radius: 50%; background: var(--green-soft); color: var(--green); display: grid; place-items: center; font-weight: 700; flex-shrink: 0; }
 .input-inline { flex: 1; min-width: 0; height: 44px; background: var(--card-2); }
+.month-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -8px 0 4px; }
+.month-nav .icon-btn { width: 44px; height: 44px; background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow); color: var(--text); }
+.month-nav .icon-btn:disabled { opacity: 0.35; cursor: default; }
+.month-nav-label { flex: 1; display: flex; flex-direction: column; align-items: center; font-size: 17px; font-weight: 700; color: var(--text); background: none; padding: 4px 0; }
+.month-nav-label:disabled { cursor: default; }
+.month-nav-today { font-size: 12px; font-weight: 600; color: var(--green); margin-top: 2px; }
 .countdown { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 0; }
 .countdown-num { font-size: 44px; font-weight: 800; color: var(--red); line-height: 1; }
 .live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-3); }
