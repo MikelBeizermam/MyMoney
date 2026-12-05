@@ -105,7 +105,7 @@ function GoalForm({ data, onClose }: { data: FinanceData; onClose(): void }) {
         <Field label="הכנסה חודשית נטו (₪)" inputMode="decimal" value={income} onChange={(e) => setIncome(e.target.value)} autoFocus ltr />
         <div className="field">
           <label className="field-label" htmlFor="pct">יעד חיסכון: {percent}%{valid && ` · ${money((value * percent) / 100)} בחודש`}</label>
-          <input id="pct" type="range" min={5} max={50} step={5} value={percent} onChange={(e) => setPercent(Number(e.target.value))} />
+          <input id="pct" type="range" min={5} max={70} step={5} value={percent} onChange={(e) => setPercent(Number(e.target.value))} />
         </div>
         {error && <Banner kind="error">{error}</Banner>}
         <Button type="submit" block loading={busy} disabled={!valid}>שמירה</Button>
