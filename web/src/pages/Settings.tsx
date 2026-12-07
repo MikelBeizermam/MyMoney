@@ -5,6 +5,7 @@ import type { FinanceData } from '../lib/useFinanceData'
 import NewPasswordModal from './NewPasswordModal'
 import ShortcutSetup from '../components/ShortcutSetup'
 import CardsManager from '../components/CardsManager'
+import NotificationsSetup from '../components/NotificationsSetup'
 
 export default function Settings({ data }: { data: FinanceData }) {
   const auth = useAuth()
@@ -49,6 +50,9 @@ export default function Settings({ data }: { data: FinanceData }) {
 
       <p className="section-label">קליטה אוטומטית מ-Apple Pay</p>
       <ShortcutSetup />
+
+      <p className="section-label">התראות</p>
+      <NotificationsSetup />
 
       <section className="stack" style={{ marginTop: 8 }}>
         <Button variant="ghost" block loading={signingOut} onClick={signOut}>התנתקות</Button>

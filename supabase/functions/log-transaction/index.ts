@@ -5,10 +5,12 @@
 //   Body (JSON or form): { "amount": "₪45.90", "merchant": "שופרסל", "card": "ישראכרט" }
 //
 // The token is created in the web app's settings (create_shortcut_token) and only its
-// SHA-256 hash is stored. The reply is a short Hebrew sentence the shortcut can show.
+// SHA-256 hash is stored. Each saved payment also triggers a MyMoney push notification
+// (if the user turned them on); the plain-text reply is for the shortcut itself.
 // Deployed with verify_jwt = false: the personal token is the authentication.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { CLASSIFIER_RULES } from "./classifierRules.ts";
+import { notifyUser } from "./push.ts";
 
 const CATEGORY_LABELS: Record<string, string> = {
   supermarket: "סופרמרקט",
@@ -67,7 +69,7 @@ Deno.serve(async (req) => {
       .is("deleted_at", null)
       .gte("date", since)
       .limit(1);
-    if (dup && dup.length > 0) return reply(200, `העסקה כבר נרשמה: ${describe(amount, merchant)}`);
+    if (dup && dup.length > 0) return reply(200, `העסקה כבר נרשמה\n${describe(amount, merchant)}`);
   }
 
   // Never drop a payment: an empty amount is saved as 0 with a note asking for a fix.
@@ -76,24 +78,37 @@ Deno.serve(async (req) => {
   if (!card && walletCard) notes.push(`כרטיס ב-Wallet: ${walletCard}`);
 
   const now = new Date().toISOString();
+  const id = crypto.randomUUID();
+  const cardName = card ?? userCards[0] ?? "ישראכארט";
   const { error: insertError } = await admin.from("transactions").insert({
-    id: crypto.randomUUID(),
+    id,
     user_id: userId,
     amount: amount ?? 0,
     merchant,
     date: now,
     category: classify(merchant),
-    card: card ?? userCards[0] ?? "ישראכארט",
+    card: cardName,
     notes: notes.join("\n"),
     updated_at: now,
   });
   if (insertError) return reply(500, "שמירת העסקה נכשלה. נסה שוב.");
 
   await admin.from("shortcut_tokens").update({ last_used_at: now }).eq("user_id", userId);
-  return reply(200, `נרשם ב-MyMoney: ${describe(amount, merchant)}`);
+
+  // Separate lines keep Hebrew and English from mixing up in the notification.
+  const details = `${describe(amount, merchant)} · ${cardName}`;
+  await withTimeout(
+    notifyUser(admin, userId, { title: amount === null ? "MyMoney · צריך לעדכן סכום" : "MyMoney", body: details, tag: id }),
+    6000,
+  ).catch((err) => console.error("notify failed", (err as Error).message));
+  return reply(200, `נרשם ✓\n${details}`);
 });
 
 // MARK: - Helpers
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return Promise.race([promise, new Promise<T>((_, reject) => setTimeout(() => reject(new Error("timeout")), ms))]);
+}
 
 function reply(status: number, message: string): Response {
   return new Response(message, { status, headers: { "Content-Type": "text/plain; charset=utf-8" } });
