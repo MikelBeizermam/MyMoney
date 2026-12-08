@@ -23,6 +23,8 @@ export interface Card {
   id: string
   user_id: string
   name: string
+  /** Card name as Apple Wallet reports it; matches Apple Pay payments even after a rename. */
+  wallet_name: string | null
   color: string
   position: number
   created_at: string
