@@ -41,7 +41,10 @@ export default function CardsManager({ data }: { data: FinanceData }) {
             <span className="dot dot-lg" style={{ background: card.color }} aria-hidden />
             <span style={{ flex: 1, minWidth: 0 }}>
               <span className="ellipsis" style={{ display: 'block' }}>{card.name}</span>
-              <span className="muted small">{countByCard(card.name)} עסקאות</span>
+              <span className="muted small">
+                {countByCard(card.name)} עסקאות
+                {card.wallet_name && card.wallet_name !== card.name && <> · בארנק: <span dir="auto">{card.wallet_name}</span></>}
+              </span>
             </span>
             <Button small variant="ghost" onClick={() => { setError(null); setAdding(false); setEditingId(card.id) }}>שינוי שם</Button>
             {data.cards.length > 1 && (
@@ -74,7 +77,7 @@ export default function CardsManager({ data }: { data: FinanceData }) {
 
       {error && <div className="list-row"><Banner kind="error">{error}</Banner></div>}
       <div className="list-row muted small">
-        כדי שתשלומים מ-Apple Pay ישויכו לכרטיס הנכון, כדאי ששם הכרטיס כאן יופיע גם בשם הכרטיס בארנק. שינוי שם מעדכן גם את כל העסקאות של הכרטיס.
+        תשלום ב-Apple Pay מכרטיס חדש מוסיף אותו לכאן אוטומטית. אפשר לשנות לו שם בחופשיות: הוא ימשיך להיות מזוהה לפי השם שלו בארנק, וכל העסקאות שלו יתעדכנו.
       </div>
     </section>
   )

@@ -54,9 +54,12 @@ Deno.serve(async (req) => {
   const amount = parseAmount(text(body.amount));
   const merchant = text(body.merchant).trim() || "עסקה";
   const walletCard = text(body.card).trim();
-  const { data: cardRows } = await admin.from("cards").select("name").eq("user_id", userId).order("position");
-  const userCards: string[] = (cardRows ?? []).map((r: { name: string }) => r.name);
-  const card = matchCard(walletCard, userCards);
+  const { data: cardRows } = await admin
+    .from("cards")
+    .select("id, name, wallet_name, color, position")
+    .eq("user_id", userId)
+    .order("position");
+  const { name: cardName, unresolved } = await resolveCard(userId, walletCard, (cardRows ?? []) as CardRow[]);
 
   if (amount !== null) {
     const since = new Date(Date.now() - DUPLICATE_WINDOW_MS).toISOString();
@@ -75,11 +78,10 @@ Deno.serve(async (req) => {
   // Never drop a payment: an empty amount is saved as 0 with a note asking for a fix.
   const notes: string[] = [];
   if (amount === null) notes.push("הסכום לא התקבל מ-Wallet. צריך לעדכן אותו ידנית.");
-  if (!card && walletCard) notes.push(`כרטיס ב-Wallet: ${walletCard}`);
+  if (unresolved) notes.push(`כרטיס ב-Wallet: ${walletCard}`);
 
   const now = new Date().toISOString();
   const id = crypto.randomUUID();
-  const cardName = card ?? userCards[0] ?? "ישראכארט";
   const { error: insertError } = await admin.from("transactions").insert({
     id,
     user_id: userId,
@@ -157,31 +159,76 @@ export function parseAmount(input: string): number | null {
   return Math.round(value * 100) / 100;
 }
 
+interface CardRow {
+  id: string;
+  name: string;
+  wallet_name: string | null;
+  color: string;
+  position: number;
+}
+
+/** Same palette as the web app (CARD_PALETTE in web/src/lib/types.ts). */
+const CARD_PALETTE = ["#FF6B6B", "#60A5FA", "#F59E0B", "#A78BFA", "#34D399", "#F472B6", "#22D3EE", "#FB923C", "#84CC16", "#E879F9"];
+
 /**
- * Maps the card name shown in Wallet to one of the user's cards (names they set in the web app).
- * Exact name wins; otherwise the longest card name where either name contains the other
- * (e.g. "פועלים" ↔ "פועלים ויזה"). Case, spaces and separators are ignored.
- * Falls back to the original keyword rules for the default cards. Null if nothing matches.
+ * Picks the user's card for a payment. A card the user already has is matched (and learns its
+ * Wallet name the first time, so renaming it later doesn't break matching). A card Wallet reports
+ * that the user doesn't have yet is added to their cards automatically.
  */
-function matchCard(walletName: string, userCards: string[]): string | null {
+async function resolveCard(userId: string, walletCard: string, cards: CardRow[]): Promise<{ name: string; unresolved: boolean }> {
+  const fallback = cards[0]?.name ?? "ישראכארט";
+  const matched = matchCard(walletCard, cards);
+  if (matched) {
+    if (walletCard && !matched.wallet_name) {
+      await admin.from("cards").update({ wallet_name: walletCard }).eq("id", matched.id);
+    }
+    return { name: matched.name, unresolved: false };
+  }
+  if (!walletCard) return { name: fallback, unresolved: false };
+
+  const name = walletCard.slice(0, 40).trim();
+  const color = CARD_PALETTE.find((c) => !cards.some((card) => card.color === c)) ?? CARD_PALETTE[cards.length % CARD_PALETTE.length];
+  const position = cards.reduce((max, c) => Math.max(max, c.position), -1) + 1;
+  const { error } = await admin
+    .from("cards")
+    .upsert({ user_id: userId, name, wallet_name: walletCard, color, position }, { onConflict: "user_id,name", ignoreDuplicates: true });
+  if (error) {
+    console.error("auto-add card failed", error.message);
+    return { name: fallback, unresolved: true };
+  }
+  return { name, unresolved: false };
+}
+
+/**
+ * Finds the user's card for a Wallet card name, ignoring case, spaces and separators:
+ * 1. a card that already learned this exact Wallet name;
+ * 2. a card with exactly this name;
+ * 3. a card that hasn't learned its Wallet name yet, where either name contains the other
+ *    (longest wins, so "ישראכארט עסקי" beats "ישראכארט"); or the default cards' keywords.
+ * Cards that already know their Wallet name only match it exactly, so a friend's
+ * "One Zero Business" doesn't land on your "One Zero".
+ */
+function matchCard(walletName: string, cards: CardRow[]): CardRow | null {
   const n = normalizeName(walletName);
   if (!n) return null;
-  // Exact name first, then the most specific (longest) name that matches, so "ישראכארט עסקי"
-  // wins over "ישראכארט" when both exist.
-  const exact = userCards.find((c) => normalizeName(c) === n);
+  const byWallet = cards.find((c) => c.wallet_name && normalizeName(c.wallet_name) === n);
+  if (byWallet) return byWallet;
+  const exact = cards.find((c) => normalizeName(c.name) === n);
   if (exact) return exact;
-  const partial = userCards
+
+  const unlearned = cards.filter((c) => !c.wallet_name);
+  const partial = unlearned
     .filter((c) => {
-      const k = normalizeName(c);
+      const k = normalizeName(c.name);
       return k && (n.includes(k) || k.includes(n));
     })
-    .sort((a, b) => normalizeName(b).length - normalizeName(a).length);
+    .sort((a, b) => normalizeName(b.name).length - normalizeName(a.name).length);
   if (partial.length > 0) return partial[0];
+
   let legacy: string | null = null;
   if (n.includes("כאל") || /\bcal\b/.test(walletName.toLowerCase())) legacy = "כאל";
   else if (["ישראכרט", "ישראכארט", "isracard", "אמריקןאקספרס", "americanexpress", "amex"].some((k) => n.includes(k))) legacy = "ישראכארט";
-  if (legacy && (userCards.length === 0 || userCards.includes(legacy))) return legacy;
-  return null;
+  return (legacy && unlearned.find((c) => c.name === legacy)) || null;
 }
 
 /** Case, spaces and separators don't matter: "Fly Card" = "FlyCard" = "fly-card". */
